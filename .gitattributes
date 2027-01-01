@@ -1,0 +1,2 @@
+# Leave CSS out of GitHub's language count, so the project shows as Python.
+*.css linguist-detectable=false

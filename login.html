@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in to EchoChat</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The moving beams of light in the background -->
+  <div id="light" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <main id="login-page">
+    <div id="logo"><img src="logo.svg" alt=""></div>
+    <h2 id="heading">Welcome back</h2>
+
+    <form id="login">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" required autofocus>
+
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+
+      <!-- Only shown when making an account -->
+      <div id="invite" hidden>
+        <label for="code">Invite code</label>
+        <input id="code" autocomplete="off">
+      </div>
+
+      <p id="problem" role="alert"></p>
+      <button id="go">Log in</button>
+    </form>
+
+    <p id="switch">
+      <span id="question">New here?</span>
+      <button id="other" type="button">Make an account</button>
+    </p>
+  </main>
+
+  <script>
+    const get = (id) => document.getElementById(id);
+    let signingUp = false; // false: logging in. true: making an account
+
+    // Swap between "log in" and "make an account".
+    get("other").onclick = () => {
+      signingUp = !signingUp;
+      get("heading").textContent = signingUp ? "Make your account" : "Welcome back";
+      get("go").textContent = signingUp ? "Sign up" : "Log in";
+      get("question").textContent = signingUp ? "Already have an account?" : "New here?";
+      get("other").textContent = signingUp ? "Log in" : "Make an account";
+      get("invite").hidden = !signingUp;
+      get("code").required = signingUp;
+      get("password").autocomplete = signingUp ? "new-password" : "current-password";
+      get("problem").textContent = "";
+      get("email").focus();
+    };
+
+    get("login").addEventListener("submit", async (event) => {
+      event.preventDefault(); // stop the page from reloading
+      get("problem").textContent = "";
+      get("go").disabled = true;
+
+      const details = { email: get("email").value.trim(), password: get("password").value };
+      if (signingUp) details.code = get("code").value;
+
+      try {
+        const response = await fetch(signingUp ? "/signup" : "/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(details),
+        });
+        if (response.ok) {
+          location.href = "/"; // you are in, so go to the chat
+          return;
+        }
+        get("problem").textContent = (await response.json()).detail;
+      } catch (error) {
+        get("problem").textContent = "Something went wrong. Is the backend running?";
+      }
+      get("go").disabled = false;
+    });
+  </script>
+</body>
+</html>

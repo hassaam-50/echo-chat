@@ -1,0 +1,25 @@
+# Tells Render how to run EchoChat. There are no keys in here, only their names.
+services:
+  - type: web
+    name: echochat
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      # Render makes this one up by itself.
+      - key: SESSION_SECRET
+        generateValue: true
+      # Render asks you for these.
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: INVITE_CODE
+        sync: false

@@ -1,0 +1,6 @@
+# Never put these on GitHub
+.env
+
+# Python makes these again by itself
+.venv/
+__pycache__/

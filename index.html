@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EchoChat</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The moving beams of light in the background -->
+  <div id="light" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <!-- The menu button opens and closes the chats column. It and the name always stay in the corner. -->
+  <button id="menu" type="button" aria-controls="chats">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14"/><path d="M3 10h14"/><path d="M3 15h14"/></svg>
+  </button>
+  <h1>EchoChat</h1>
+
+  <!-- The column with your chats. The list is filled in by the script below. -->
+  <aside id="chats" aria-label="Your chats">
+    <button id="new-chat" type="button">New chat</button>
+    <p id="recents">Recents</p>
+    <nav id="chat-list"></nav>
+    <div id="account">
+      <span id="email"></span>
+      <button id="logout" type="button">Log out</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <!-- Shown until you send your first message -->
+    <section id="welcome">
+      <div id="logo"><img src="logo.svg" alt=""></div>
+      <h2>Say something, hear back</h2>
+      <p>Type a message below and the AI will answer.</p>
+    </section>
+
+    <!-- 1. Messages show up here -->
+    <div id="messages" role="log"></div>
+
+    <!-- 2. The box to type in, and 3. the Send button -->
+    <form id="form">
+      <input id="box" placeholder="Type a message" aria-label="Type a message" autocomplete="off" autofocus required>
+      <button>Send</button>
+    </form>
+  </main>
+
+  <script>
+    const messages = document.getElementById("messages");
+    const form = document.getElementById("form");
+    const box = document.getElementById("box");
+    const column = document.getElementById("chats");
+    const chatList = document.getElementById("chat-list");
+    const menu = document.getElementById("menu");
+
+    let chatId = null;   // the chat you are in. null means a new one
+    let waiting = false; // true while something is loading
+    let visit = 0;       // goes up each time you switch chats, so late answers don't land in the wrong one
+
+    // Add one bubble to the page. "who" is you, bot or error.
+    function show(text, who) {
+      const bubble = document.createElement("p");
+      bubble.textContent = text;
+      bubble.className = "bubble " + who;
+      messages.append(bubble);
+      messages.scrollTop = messages.scrollHeight; // scroll down to the newest
+      return bubble;
+    }
+
+    // Ask the backend for something. If it says no, "detail" explains why.
+    async function ask(address, options) {
+      let response, data;
+      try {
+        response = await fetch(address, options);
+        data = await response.json();
+      } catch (error) {
+        throw new Error("Something went wrong. Is the backend running?");
+      }
+      if (response.status === 401) location.href = "/"; // not logged in anymore, so show the login page
+      if (!response.ok) throw new Error(data.detail);
+      return data;
+    }
+
+    /* ---------- The chats column ---------- */
+
+    // Get the list of chats and make one button for each.
+    async function loadChats() {
+      try {
+        const chats = await ask("/chats");
+        chatList.replaceChildren();
+        for (const chat of chats) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = chat.title;
+          button.title = chat.title;
+          button.dataset.id = chat.id;
+          button.onclick = () => openChat(chat.id);
+          chatList.append(button);
+        }
+        if (!chats.length) chatList.innerHTML = "<p>Your chats will show up here.</p>";
+        markCurrent();
+      } catch (error) {
+        chatList.innerHTML = "<p>Could not load your chats.</p>";
+      }
+    }
+
+    // Show a new chat in the column, then swap its name for a better one when the AI has it.
+    async function addToColumn(id) {
+      await loadChats();
+      try {
+        await ask("/chats/" + id + "/title", { method: "POST" });
+        await loadChats();
+      } catch (error) {
+        // No better name this time, so it keeps its first message as the name.
+      }
+    }
+
+    // Highlight the chat you are in, and keep its id in the address so a refresh comes back to it.
+    function markCurrent() {
+      for (const button of chatList.querySelectorAll("button")) {
+        button.toggleAttribute("aria-current", button.dataset.id === String(chatId));
+      }
+      history.replaceState(null, "", chatId ? "#" + chatId : location.pathname);
+    }
+
+    const smallScreen = matchMedia("(max-width: 799px)");
+
+    function showColumn(open) {
+      column.classList.toggle("open", open);
+      menu.setAttribute("aria-expanded", open);
+      menu.ariaLabel = menu.title = open ? "Close chats" : "Open chats";
+    }
+
+    // On small screens the column covers the chat, so close it once you have picked something.
+    function closeIfSmall() {
+      if (smallScreen.matches) showColumn(false);
+    }
+
+    function newChat() {
+      visit++;
+      chatId = null;
+      waiting = false;
+      messages.replaceChildren();
+      markCurrent();
+      closeIfSmall();
+      box.focus();
+    }
+
+    async function openChat(id) {
+      const thisVisit = ++visit;
+      chatId = id;
+      waiting = true;
+      markCurrent();
+      closeIfSmall();
+
+      try {
+        const old = await ask("/chats/" + id);
+        if (thisVisit !== visit) return; // you already went somewhere else
+        messages.replaceChildren();
+        for (const message of old) {
+          show(message.content, message.role === "user" ? "you old" : "bot old");
+        }
+      } catch (error) {
+        if (thisVisit !== visit) return;
+        newChat();
+        show(error.message, "error");
+      }
+      waiting = false;
+      box.focus();
+    }
+
+    document.getElementById("new-chat").onclick = newChat;
+    document.getElementById("main").onclick = closeIfSmall;
+    menu.onclick = () => {
+      const open = !column.classList.contains("open");
+      showColumn(open);
+      localStorage.setItem("column", open ? "open" : "closed"); // remembered for next time
+    };
+
+    document.getElementById("logout").onclick = async () => {
+      await fetch("/logout", { method: "POST" });
+      location.href = "/";
+    };
+
+    /* ---------- Sending a message ---------- */
+
+    // When Send is pressed, run this.
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault(); // stop the page from reloading
+
+      const text = box.value.trim();
+      if (!text || waiting) return; // one message at a time
+      const thisVisit = visit;
+      const isNew = chatId === null;
+      waiting = true;
+      box.value = "";
+      show(text, "you");
+
+      // Three moving dots, until the answer takes their place.
+      const answer = show("", "bot typing");
+      answer.innerHTML = "<i></i><i></i><i></i>";
+
+      // Play the "sent" animation on the message bar (style.css has the movement).
+      form.classList.remove("sent");
+      void form.offsetWidth; // lets the same animation play again
+      form.classList.add("sent");
+
+      try {
+        // Send the message to the backend and wait for the reply.
+        // The backend looks up the earlier messages itself.
+        const data = await ask("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, message: text }),
+        });
+        answer.textContent = data.reply;
+        answer.className = "bubble bot";
+
+        if (isNew) {
+          if (thisVisit === visit) chatId = data.chat_id;
+          addToColumn(data.chat_id);
+        }
+      } catch (error) {
+        answer.textContent = error.message;
+        answer.className = "bubble error";
+      }
+
+      if (thisVisit === visit) {
+        waiting = false;
+        messages.scrollTop = messages.scrollHeight;
+      }
+    });
+
+    /* ---------- When the page opens ---------- */
+
+    showColumn(localStorage.getItem("column") === "open" && !smallScreen.matches);
+    ask("/me").then((me) => {
+      const email = document.getElementById("email");
+      email.textContent = email.title = me.email;
+    }, () => {});
+    loadChats();
+    const lastChat = Number(location.hash.slice(1));
+    if (lastChat) openChat(lastChat);
+  </script>
+</body>
+</html>

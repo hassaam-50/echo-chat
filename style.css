@@ -1,0 +1,835 @@
+/* The headline font, loaded from Google Fonts. This line must stay at the very top. */
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap");
+
+/* ---------- Colors and fonts ----------
+   The main colors live here, so they are easy to change. */
+:root {
+  color-scheme: dark;
+  --page: #16171b;
+  --raised: #1e2025;
+  --line: #34373e;
+  --text: #dfe1e5;
+  --quiet: #a2a6af;
+  --pale: #dde7ea; /* your bubbles and the Send button */
+  --ink: #14181b;
+  --headline: "Instrument Serif", Georgia, serif;
+}
+
+/* ---------- Page ---------- */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  overflow: hidden; /* only the message area scrolls */
+  background: var(--page);
+}
+
+body {
+  /* Keeps the chat in a neat column in the middle of wide screens */
+  --side: max(18px, calc((100% - 740px) / 2));
+
+  margin: 0;
+  height: 100dvh;
+  display: flex; /* the chats column, then the chat */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #090b0e; /* the dark sky behind the beams */
+  color: var(--text);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Moving light ----------
+   Five beams, each drifting at its own speed so the pattern never looks the same. */
+#light {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#light span {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: max(900px, 85vw);
+  height: var(--thick);
+  margin: calc(var(--thick) / -2) 0 0 calc(max(900px, 85vw) / -2);
+  background: radial-gradient(closest-side, var(--beam), transparent);
+  opacity: var(--glow);
+  animation: beam var(--time) ease-in-out infinite alternate;
+  animation-delay: var(--start);
+  transition: opacity 0.8s;
+}
+
+/* green, soft white, blue, pale blue, and a quiet teal lower down */
+#light span:nth-child(1) { --x: 28%; --y: 30%; --thick: 40vh; --beam: #1fae88; --glow: 0.75; --time: 9s;  --start: -3s; }
+#light span:nth-child(2) { --x: 33%; --y: 24%; --thick: 17vh; --beam: #dcf5ea; --glow: 0.8;  --time: 7s;  --start: -5s; }
+#light span:nth-child(3) { --x: 74%; --y: 24%; --thick: 44vh; --beam: #2468e0; --glow: 0.85; --time: 11s; --start: -2s; }
+#light span:nth-child(4) { --x: 72%; --y: 33%; --thick: 18vh; --beam: #cbe4fc; --glow: 0.75; --time: 8s;  --start: -6s; }
+#light span:nth-child(5) { --x: 62%; --y: 88%; --thick: 46vh; --beam: #17807f; --glow: 0.6;  --time: 13s; --start: -8s; }
+
+/* Fine grain over the light, and a soft shade so the words stay easy to read */
+#light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(transparent 18%, rgb(22 23 27 / 0.8) 62%, rgb(22 23 27 / 0.62)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.25' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -1.08'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Once you are chatting, the light steps back so the words stand out */
+body:has(.bubble) #light span {
+  opacity: calc(var(--glow) * 0.42);
+}
+
+/* ---------- Menu button and name ----------
+   They stay in the corner, and the column slides in underneath them. */
+#menu {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+#menu:hover {
+  background: rgb(255 255 255 / 0.09);
+}
+
+#menu svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* The lines get shorter towards the bottom, and even out when the column is open */
+#menu path {
+  transform-origin: 3px 0;
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+#menu path:nth-child(2) {
+  transform: scaleX(0.8);
+}
+
+#menu path:nth-child(3) {
+  transform: scaleX(0.55);
+}
+
+#menu:hover path,
+#menu[aria-expanded="true"] path {
+  transform: none;
+}
+
+h1 {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 60px;
+  height: 40px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+h1::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  background: url("logo.svg") center / contain no-repeat;
+}
+
+/* ---------- Chats column ----------
+   Dark frosted glass: the light behind it turns into a soft glow. */
+#chats {
+  --wide: 276px;
+
+  flex: none;
+  z-index: 2;
+  width: var(--wide);
+  margin-left: calc(var(--wide) * -1); /* waits off to the side */
+  padding: 68px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  background: rgb(15 17 21 / 0.74);
+  backdrop-filter: blur(44px);
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+  visibility: hidden;
+  transition: margin-left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), visibility 0s 0.35s;
+}
+
+#chats.open {
+  margin-left: 0;
+  visibility: visible;
+  transition: margin-left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+#chats button {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #c6c9cf;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+#chats button:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: #f1f2f4;
+}
+
+#chats #new-chat {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+
+/* The plus in a circle. It makes a quarter turn when you point at it. */
+#new-chat::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 10px 1.6px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center / 1.6px 10px no-repeat,
+    var(--pale);
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+#new-chat:hover::before {
+  transform: rotate(90deg);
+}
+
+#recents {
+  flex: none;
+  margin: 22px 10px 6px;
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+
+#chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #41454d transparent;
+}
+
+/* Shown instead of the list when there is nothing in it */
+#chat-list p {
+  margin: 2px 10px;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Long names end in ... */
+#chat-list button {
+  display: block;
+  margin-bottom: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Your email and the log out button, at the bottom */
+#account {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 0 0 10px;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+#email {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#account button {
+  flex: none;
+  width: auto;
+  font-size: 13px;
+}
+
+/* The chat you are in */
+#chat-list button[aria-current] {
+  background: rgb(255 255 255 / 0.1);
+  color: #f1f2f4;
+}
+
+#chats button:focus-visible,
+#menu:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+/* ---------- The chat ---------- */
+main {
+  flex: 1;
+  min-width: 0;
+  padding-top: 60px; /* room for the menu button and the name */
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* On small screens the column slides over the chat, and the chat goes dark behind it */
+@media (max-width: 799px) {
+  #chats {
+    --wide: min(300px, 82vw);
+
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: rgb(15 17 21 / 0.92);
+  }
+
+  main::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: rgb(0 0 0 / 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s;
+  }
+
+  #chats.open + main::after {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* ---------- Welcome ---------- */
+/* It floats over the empty message area, so it can fade out while messages come in */
+#welcome {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: 64px 24px 104px; /* room for the title and the typing box */
+  text-align: center;
+  pointer-events: none;
+}
+#logo {
+  position: relative;
+  flex: none;
+  width: clamp(84px, 21vh, 168px);
+  aspect-ratio: 1;
+  margin-bottom: clamp(20px, 7vh, 64px);
+}
+
+#logo img {
+  position: relative; /* stays in front of the rings */
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 14px 34px rgb(0 0 0 / 0.5));
+  animation: float 5s ease-in-out infinite alternate;
+}
+
+/* Echo rings spreading out from the logo, one after the other */
+#logo::before,
+#logo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #d9efee;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 4.4s ease-out infinite;
+}
+
+#logo::after {
+  animation-delay: 2.2s;
+}
+
+#welcome h2,
+#login-page h2 {
+  margin: 0;
+  color: #dcdee2;
+  font-family: var(--headline);
+  font-size: clamp(36px, 5.4vw, 46px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+#welcome p {
+  margin: 14px 0 0;
+  color: var(--quiet);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* Your first message: the logo shrinks and floats up, and the words fade away */
+#logo {
+  transition: transform 0.7s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.55s ease-in 0.1s;
+}
+
+#welcome h2,
+#welcome p {
+  transition: transform 0.45s ease-in, opacity 0.35s ease-in;
+}
+
+body:has(.bubble) #logo {
+  opacity: 0;
+  transform: translateY(-26vh) scale(0.3);
+}
+
+body:has(.bubble) :is(#welcome h2, #welcome p) {
+  opacity: 0;
+  transform: translateY(-28px);
+}
+
+/* Removed completely once the fade is over */
+body:has(.bubble) #welcome {
+  visibility: hidden;
+  transition: visibility 0s 0.8s;
+}
+
+/* ---------- Login page ---------- */
+#login-page {
+  align-items: center;
+  justify-content: safe center;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+#login-page #logo {
+  width: clamp(64px, 13vh, 104px);
+  margin-bottom: clamp(18px, 4vh, 34px);
+}
+
+#login {
+  width: min(360px, 100%);
+  margin-top: clamp(16px, 4vh, 30px);
+}
+
+#login label {
+  display: block;
+  margin: 14px 2px 7px;
+  color: #c6c9cf;
+  font-size: 14px;
+}
+
+#login input {
+  display: block;
+  width: 100%;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  outline: none;
+  background: rgb(30 32 37 / 0.85);
+  color: var(--text);
+  font: inherit;
+  transition: border-color 0.2s;
+}
+
+#login input:focus {
+  border-color: #8fc9d6;
+}
+
+#problem {
+  margin: 14px 2px 0;
+  color: #f4b3be;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#problem:empty {
+  display: none;
+}
+
+#go {
+  width: 100%;
+  margin-top: 22px;
+  padding: 12px;
+  border: none;
+  border-radius: 13px;
+  background: var(--pale);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+#go:hover {
+  background: #ffffff;
+}
+
+#go:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#switch {
+  margin: 20px 0 0;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+#other {
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+#go:focus-visible,
+#other:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- Messages ---------- */
+#messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #41454d transparent;
+
+  /* Messages fade out softly at the top and bottom edges */
+  mask-image: linear-gradient(transparent, black 24px calc(100% - 24px), transparent);
+}
+
+/* On computers the scrollbar takes up 10px, so give that back to
+   keep the bubbles lined up with the typing box. */
+@media (min-width: 800px) and (pointer: fine) {
+  #messages {
+    scrollbar-gutter: stable;
+    padding-right: calc(var(--side) - 10px);
+  }
+}
+
+/* ---------- Bubbles ---------- */
+.bubble {
+  flex: none;
+  margin: 0;
+  padding: 11px 17px;
+  max-width: min(80%, 540px);
+  border-radius: 21px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  animation: arrive 0.3s ease-out;
+}
+
+.you {
+  align-self: flex-end;
+  background: var(--pale);
+  color: var(--ink);
+  border-bottom-right-radius: 6px;
+}
+
+.bot,
+.error {
+  position: relative;
+  align-self: flex-start;
+  margin-left: 44px; /* room for the small logo */
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 6px;
+}
+
+/* A small logo next to every reply. It sends out a ripple as it lands. */
+.bot::before {
+  content: "";
+  position: absolute;
+  left: -45px;
+  bottom: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: url("logo.svg") center / contain no-repeat;
+  animation: ripple 1s ease-out;
+}
+
+.error {
+  background: #33191f;
+  border-color: #713340;
+  color: #f6cdd4;
+}
+
+/* Three dots that bounce while the AI is thinking */
+.typing {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 48px;
+}
+
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--quiet);
+  animation: dot 1.2s ease-in-out infinite;
+}
+
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* The first message and reply wait a moment while the welcome leaves */
+.bubble:nth-child(1) {
+  animation-duration: 0.45s;
+  animation-delay: 0.3s;
+  animation-fill-mode: backwards;
+}
+
+.bubble:nth-child(2),
+.bubble:nth-child(2)::before {
+  animation-delay: 0.6s;
+  animation-fill-mode: backwards;
+}
+
+/* Messages from a saved chat are just there, without sliding in */
+.old,
+.old::before {
+  animation: none;
+}
+
+/* A little more space before each new question */
+.bot + .you,
+.error + .you {
+  margin-top: 14px;
+}
+
+/* ---------- Typing box ---------- */
+
+#form {
+  --mint: rgb(110 214 188 / 0.45);
+  --blue: rgb(106 160 245 / 0.45);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px var(--side) 24px;
+  padding: 6px;
+  border: 1.5px solid transparent;
+  border-radius: 32px;
+
+  /* Dark inside; the flowing light only shows through the thin border */
+  background:
+    linear-gradient(var(--raised), var(--raised)) padding-box,
+    linear-gradient(90deg, var(--line), var(--mint), var(--line), var(--blue), var(--line)) border-box;
+  background-size: 100% 100%, 200% 100%;
+  animation: flow 6s linear infinite;
+}
+
+#form:focus-within {
+  --mint: rgb(130 226 202 / 0.75);
+  --blue: rgb(130 178 250 / 0.75);
+}
+
+#form input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 18px;
+  border: none;
+  outline: none; /* the border of the whole typing box lights up instead */
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+#form input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+/* The round Send button. Its word is hidden and an arrow is shown instead. */
+#form button {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--pale);
+  color: var(--ink);
+  font-size: 0;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background 0.25s, color 0.25s, transform 0.4s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+
+#form button::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+#form button:hover {
+  background: #ffffff;
+  transform: scale(1.08);
+}
+
+#form button:active {
+  transform: scale(0.94);
+}
+
+#form button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* The button stays quiet until you type something */
+#form input:placeholder-shown + button {
+  background: #2b2e35;
+  color: var(--quiet);
+  transform: scale(0.88);
+}
+
+/* The arrow flies up and out, and a new one comes in from below */
+#form.sent button::before {
+  animation: fly 0.55s ease-in-out;
+}
+
+/* ---------- Movement ---------- */
+/* Each beam slides along its own direction, sways and swells */
+@keyframes beam {
+  from {
+    transform: translate(-13vw, 9vh) rotate(-31deg) scale(0.9, 0.8);
+  }
+  to {
+    transform: translate(13vw, -9vh) rotate(-20deg) scale(1.12, 1.2);
+  }
+}
+
+@keyframes float {
+  from {
+    transform: translateY(5px) rotate(-2deg);
+  }
+  to {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+@keyframes flow {
+  from {
+    background-position: 0 0, 200% 0;
+  }
+  to {
+    background-position: 0 0, 0% 0;
+  }
+}
+
+@keyframes fly {
+  45% {
+    transform: translateY(-36px);
+  }
+  46% {
+    transform: translateY(36px);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes dot {
+  0%, 60%, 100% {
+    opacity: 0.4;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes ripple {
+  from {
+    box-shadow: 0 0 0 0 rgb(221 231 234 / 0.5);
+  }
+  to {
+    box-shadow: 0 0 0 16px rgb(221 231 234 / 0);
+  }
+}
+
+/* For people who turn animations off on their computer */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
